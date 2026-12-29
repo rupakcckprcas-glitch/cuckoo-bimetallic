@@ -313,6 +313,7 @@
   let selectedStrip = -1;
   let cuckooAnim = 0;  // 0..1
   let pressure = 0;    // 0..100
+  let levelTime = 0;   // seconds elapsed in current level
   const keysHeld = { heat: false, cool: false };
   let time = 0;
   let lastTs = 0;
@@ -353,6 +354,7 @@
     moves = 0;
     selectedStrip = lv.strips.length > 0 ? 0 : -1;
     pressure = 0;
+    levelTime = 0;
     cuckooAnim = 0;
     sparks = [];
     ripples = [];
@@ -1227,10 +1229,20 @@
     ctx.font = "bold 18px Georgia, serif";
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillText(`Cockoo Bimetallic`, 20, 28);
-    ctx.fillStyle = "#bfa47a";
+    ctx.fillText(`Cockoo Bimetallic`, 20, 24);
+
+    // Phase 12 HUD stats: Level, Latches, Temperature, Pressure, Time
+    const trippedCount = strips.filter(s => s.tripped).length;
+    const selTemp = (selectedStrip >= 0 && selectedStrip < strips.length)
+      ? Math.round(strips[selectedStrip].nodeTemp)
+      : 20;
+    ctx.fillStyle = "#e8cfa0";
     ctx.font = "12px Georgia, serif";
-    ctx.fillText(`${levelIdx + 1}/${LEVELS.length} · ${lv.name} · Moves: ${moves}`, 20, 48);
+    ctx.fillText(
+      `Lv ${levelIdx + 1}/${LEVELS.length} · Latches ${trippedCount}/${strips.length} · ${selTemp}°C · Press ${Math.round(pressure)}/85 · ${levelTime.toFixed(1)}s`,
+      20,
+      46
+    );
 
     // Level dots
     for (const d of ui.levelDots) {
@@ -1397,6 +1409,7 @@
 
     // Phase 9: Update selected node temperature & latch-trip timer
     if (screen === "playing") {
+      levelTime += dt;
       // Phase 10: Central pressure gauge (0..100)
       if (keysHeld.heat || temp === 1) {
         pressure = Math.min(100, pressure + 22 * dt);
