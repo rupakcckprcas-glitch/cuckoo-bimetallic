@@ -293,8 +293,8 @@
   }
 
   // ---------- GAME STATE ----------
-  let W = 1280;
-  let H = 720;
+  const W = 900;
+  const H = 600;
   let dpr = 1;
 
   let screen = "title"; // "title" | "playing" | "win" | "allclear"
@@ -471,8 +471,6 @@
   // ---------- RESIZE & LAYOUT ----------
   function resize() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
-    W = window.innerWidth;
-    H = window.innerHeight;
     canvas.width = Math.floor(W * dpr);
     canvas.height = Math.floor(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -528,7 +526,10 @@
 
   function getPointer(e) {
     const rect = canvas.getBoundingClientRect();
-    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * W,
+      y: ((e.clientY - rect.top) / rect.height) * H
+    };
   }
 
   function setTemp(newTemp) {

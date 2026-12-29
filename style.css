@@ -26,8 +26,14 @@ body {
 
 #gameCanvas {
   display: block;
-  width: 100vw;
-  height: 100vh;
+  width: min(100vw, 150vh);
+  height: min(100vh, 66.6667vw);
+  max-width: 900px;
+  max-height: 600px;
+  aspect-ratio: 900 / 600;
   cursor: pointer;
   touch-action: manipulation;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.75);
+  border: 2px solid #5c3a1f;
+  border-radius: 6px;
 }
