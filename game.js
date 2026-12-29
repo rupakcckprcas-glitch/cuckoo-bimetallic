@@ -297,7 +297,7 @@
   const H = 600;
   let dpr = 1;
 
-  let screen = "title"; // "title" | "playing" | "win" | "allclear"
+  let screen = "title"; // "title" | "playing" | "win" | "allclear" | "lose"
   let levelIdx = 0;
   let strips = [];
   let bells = [];
@@ -542,6 +542,10 @@
   }
 
   function setTemp(newTemp) {
+    if (screen === "lose" && (e.key === "Enter" || e.key === " " || e.key === "r" || e.key === "R")) {
+      loadLevel(levelIdx);
+      return;
+    }
     if (screen !== "playing") return;
     if (temp === newTemp) return;
     temp = newTemp;
@@ -621,6 +625,14 @@
       return;
     }
 
+    if (screen === "lose") {
+      if (inRect(p.x, p.y, ui.btnNext) || inRect(p.x, p.y, ui.board)) {
+        sfxClick();
+        loadLevel(levelIdx);
+      }
+      return;
+    }
+
     // Playing state
     if (inRect(p.x, p.y, ui.btnReset)) {
       sfxClick();
@@ -657,6 +669,10 @@
     if ((screen === "win" || screen === "allclear") && (e.key === "Enter" || e.key === " ")) {
       if (screen === "allclear") loadLevel(0);
       else loadLevel(levelIdx + 1);
+      return;
+    }
+    if (screen === "lose" && (e.key === "Enter" || e.key === " " || e.key === "r" || e.key === "R")) {
+      loadLevel(levelIdx);
       return;
     }
     if (screen !== "playing") return;
@@ -1255,17 +1271,17 @@
     ctx.arc(gx, gy, gr - 6, startA, startA + sweepA);
     ctx.stroke();
 
-    // Danger zone (75..100)
-    ctx.strokeStyle = "rgba(255, 92, 61, 0.75)";
+    // Danger zone (85..100 redline)
+    ctx.strokeStyle = "rgba(255, 72, 52, 0.85)";
     ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.arc(gx, gy, gr - 6, startA + sweepA * 0.75, startA + sweepA);
+    ctx.arc(gx, gy, gr - 6, startA + sweepA * 0.85, startA + sweepA);
     ctx.stroke();
 
     // Needle
     const pFrac = pressure / 100;
     const nAng = startA + sweepA * pFrac;
-    ctx.strokeStyle = pressure >= 75 ? "#ff5c3d" : "#ffd369";
+    ctx.strokeStyle = pressure >= 70 ? "#ff5c3d" : "#ffd369";
     ctx.lineWidth = 2.5;
     ctx.lineCap = "round";
     ctx.beginPath();
@@ -1346,6 +1362,26 @@
     drawButton(ui.btnNext, isAll ? "PLAY AGAIN" : "NEXT LEVEL", true, "#eab34f", "#fff0c4");
   }
 
+  function drawLoseOverlay() {
+    ctx.fillStyle = "rgba(28, 8, 5, 0.65)";
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.fillStyle = "#ff7657";
+    ctx.font = "bold 40px Georgia, serif";
+    ctx.textAlign = "center";
+    ctx.fillText("Overpressure!", W / 2, H * 0.39);
+
+    ctx.fillStyle = "#f0d4b8";
+    ctx.font = "16px Georgia, serif";
+    ctx.fillText("Pressure reached the redline at 85.", W / 2, H * 0.48);
+
+    ctx.fillStyle = "#c9a882";
+    ctx.font = "13px Georgia, serif";
+    ctx.fillText("Release W/↑ earlier to let the gauge cool down.", W / 2, H * 0.54);
+
+    drawButton(ui.btnNext, "RETRY LEVEL", true, "#e05a3e", "#ffd2c7");
+  }
+
   // ---------- MAIN LOOP ----------
   function frame(ts) {
     if (!lastTs) lastTs = ts;
@@ -1366,6 +1402,16 @@
         pressure = Math.min(100, pressure + 22 * dt);
       } else {
         pressure = Math.max(0, pressure - 7 * dt);
+      }
+      // Phase 11: Lose level if pressure hits the redline at 85
+      if (pressure >= 85) {
+        pressure = 85;
+        screen = "lose";
+        keysHeld.heat = false;
+        keysHeld.cool = false;
+        spawnSparks(W * 0.5, 84, "#ff6845", 18);
+        spawnRipple(W * 0.5, 84, "#ff5c3d");
+        sfxSpark();
       }
 
       if (selectedStrip >= 0 && selectedStrip < strips.length) {
@@ -1404,6 +1450,8 @@
       drawHUD();
       if (screen === "win" || screen === "allclear") {
         drawWinOverlay();
+      } else if (screen === "lose") {
+        drawLoseOverlay();
       }
     }
 
