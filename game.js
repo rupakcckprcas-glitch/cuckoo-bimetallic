@@ -326,6 +326,7 @@
   let cuckooAnim = 0;  // 0..1
   let pressure = 0;    // 0..100
   let levelTime = 0;   // seconds elapsed in current level
+  let loseReason = "pressure"; // "pressure" | "time"
   let weightStates = []; // Phase 17: scheduled cuckoo weights
   const keysHeld = { heat: false, cool: false };
   let time = 0;
@@ -1484,21 +1485,33 @@
   }
 
   function drawLoseOverlay() {
-    ctx.fillStyle = "rgba(28, 8, 5, 0.65)";
+    ctx.fillStyle = "rgba(28, 8, 5, 0.68)";
     ctx.fillRect(0, 0, W, H);
 
+    const isTime = loseReason === "time";
     ctx.fillStyle = "#ff7657";
     ctx.font = "bold 40px Georgia, serif";
     ctx.textAlign = "center";
-    ctx.fillText("Overpressure!", W / 2, H * 0.39);
+    ctx.fillText(isTime ? "Time's Up!" : "Overpressure!", W / 2, H * 0.38);
 
     ctx.fillStyle = "#f0d4b8";
     ctx.font = "16px Georgia, serif";
-    ctx.fillText("Pressure reached the redline at 85.", W / 2, H * 0.48);
+    ctx.fillText(
+      isTime
+        ? "The 90-second timer expired before all chimes were completed."
+        : "Pressure reached the redline at 85 while heating.",
+      W / 2,
+      H * 0.47
+    );
 
+    const trippedCount = strips.filter(s => s.tripped).length;
     ctx.fillStyle = "#c9a882";
     ctx.font = "13px Georgia, serif";
-    ctx.fillText("Release W/↑ earlier to let the gauge cool down.", W / 2, H * 0.54);
+    ctx.fillText(
+      `Latches locked: ${trippedCount}/${strips.length} · Pressure: ${Math.round(pressure)}/85 · Time: ${levelTime.toFixed(1)}s`,
+      W / 2,
+      H * 0.54
+    );
 
     drawButton(ui.btnNext, "RETRY LEVEL", true, "#e05a3e", "#ffd2c7");
   }
@@ -1521,6 +1534,7 @@
       levelTime += dt;
       const lvLimit = LEVELS[levelIdx].timeLimit;
       if (lvLimit && levelTime >= lvLimit) {
+        loseReason = "time";
         screen = "lose";
         keysHeld.heat = false;
         keysHeld.cool = false;
@@ -1535,6 +1549,7 @@
       // Phase 11: Lose level if pressure hits the redline at 85
       if (pressure >= 85) {
         pressure = 85;
+        loseReason = "pressure";
         screen = "lose";
         keysHeld.heat = false;
         keysHeld.cool = false;
