@@ -310,6 +310,7 @@
   let totalStars = 0;
   let levelStars = LEVELS.map(() => 0);
   let hoveredStrip = -1;
+  let selectedStrip = -1;
   let cuckooAnim = 0;  // 0..1
   let time = 0;
   let lastTs = 0;
@@ -348,6 +349,7 @@
     temp = lv.startTemp;
     smoothTemp = temp;
     moves = 0;
+    selectedStrip = lv.strips.length > 0 ? 0 : -1;
     cuckooAnim = 0;
     sparks = [];
     ripples = [];
@@ -631,6 +633,7 @@
 
     const sIdx = findStripAt(p.x, p.y);
     if (sIdx !== -1) {
+      selectedStrip = sIdx;
       rotateStrip(sIdx);
     }
   });
@@ -650,9 +653,15 @@
     if (e.key === "r" || e.key === "R") loadLevel(levelIdx);
     else if (e.key === "ArrowLeft" || e.key === "q" || e.key === "Q") setTemp(Math.max(-1, temp - 1));
     else if (e.key === "ArrowRight" || e.key === "e" || e.key === "E") setTemp(Math.min(1, temp + 1));
-    else if (e.key === "1") setTemp(-1);
-    else if (e.key === "2" || e.key === "0") setTemp(0);
-    else if (e.key === "3") setTemp(1);
+    else if (e.key >= "1" && e.key <= "4") {
+      const idx = parseInt(e.key, 10) - 1;
+      if (idx < strips.length) {
+        selectedStrip = idx;
+        sfxClick();
+      }
+    } else if ((e.key === " " || e.key === "Enter") && selectedStrip >= 0 && selectedStrip < strips.length) {
+      rotateStrip(selectedStrip);
+    }
   });
 
   // ---------- DRAWING HELPERS ----------
@@ -1050,6 +1059,16 @@
 
       // Anchor peg
       const pegR = cell * 0.21;
+
+      // Selected ring
+      if (i === selectedStrip) {
+        ctx.strokeStyle = "#ffe6a8";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(a.x, a.y, pegR + 7 + Math.sin(time * 6) * 1.5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
       ctx.fillStyle = s.locked ? "#5e5a54" : "#c7913e";
       ctx.strokeStyle = "#21140a";
       ctx.lineWidth = 2.5;
@@ -1063,6 +1082,15 @@
       ctx.beginPath();
       ctx.arc(a.x, a.y, pegR * 0.36, 0, Math.PI * 2);
       ctx.fill();
+
+      // Node index badge (keys 1-4)
+      if (i < 4) {
+        ctx.fillStyle = i === selectedStrip ? "#ffe6a8" : "rgba(242, 224, 182, 0.8)";
+        ctx.font = "bold 11px Georgia, serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(String(i + 1), a.x - pegR - 9, a.y - pegR - 7);
+      }
     }
   }
 
