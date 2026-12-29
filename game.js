@@ -312,6 +312,7 @@
   let hoveredStrip = -1;
   let selectedStrip = -1;
   let cuckooAnim = 0;  // 0..1
+  let pressure = 0;    // 0..100
   const keysHeld = { heat: false, cool: false };
   let time = 0;
   let lastTs = 0;
@@ -351,6 +352,7 @@
     smoothTemp = temp;
     moves = 0;
     selectedStrip = lv.strips.length > 0 ? 0 : -1;
+    pressure = 0;
     cuckooAnim = 0;
     sparks = [];
     ripples = [];
@@ -1231,6 +1233,58 @@
     drawButton(ui.btnReset, "Reset", false, "#c99543", "#8c6533");
     drawButton(ui.btnSound, muted ? "Muted" : "Sound", !muted, "#c99543", "#8c6533");
 
+    // Central Pressure Gauge (0..100)
+    const gx = W * 0.5;
+    const gy = 84;
+    const gr = 28;
+    ctx.save();
+    ctx.fillStyle = "#1b1109";
+    ctx.strokeStyle = "#c99543";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(gx, gy, gr, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Gauge scale arc (0..100)
+    const startA = Math.PI * 0.78;
+    const sweepA = Math.PI * 1.44;
+    ctx.strokeStyle = "rgba(242, 224, 182, 0.22)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(gx, gy, gr - 6, startA, startA + sweepA);
+    ctx.stroke();
+
+    // Danger zone (75..100)
+    ctx.strokeStyle = "rgba(255, 92, 61, 0.75)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(gx, gy, gr - 6, startA + sweepA * 0.75, startA + sweepA);
+    ctx.stroke();
+
+    // Needle
+    const pFrac = pressure / 100;
+    const nAng = startA + sweepA * pFrac;
+    ctx.strokeStyle = pressure >= 75 ? "#ff5c3d" : "#ffd369";
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(gx, gy);
+    ctx.lineTo(gx + Math.cos(nAng) * (gr - 8), gy + Math.sin(nAng) * (gr - 8));
+    ctx.stroke();
+
+    // Center cap & readout
+    ctx.fillStyle = "#c99543";
+    ctx.beginPath();
+    ctx.arc(gx, gy, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#f2e2c4";
+    ctx.font = "bold 9px Georgia, serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(`${Math.round(pressure)}`, gx, gy + 15);
+    ctx.restore();
+
     // Hint bar beneath gable / above bottom buttons
     ctx.fillStyle = "rgba(242, 224, 182, 0.85)";
     ctx.font = "italic 13px Georgia, serif";
@@ -1307,6 +1361,13 @@
 
     // Phase 9: Update selected node temperature & latch-trip timer
     if (screen === "playing") {
+      // Phase 10: Central pressure gauge (0..100)
+      if (keysHeld.heat || temp === 1) {
+        pressure = Math.min(100, pressure + 22 * dt);
+      } else {
+        pressure = Math.max(0, pressure - 7 * dt);
+      }
+
       if (selectedStrip >= 0 && selectedStrip < strips.length) {
         const sel = strips[selectedStrip];
         if (!sel.tripped) {
