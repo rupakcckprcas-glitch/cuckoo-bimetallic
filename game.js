@@ -1326,23 +1326,52 @@
   }
 
   function drawTitleOverlay() {
-    ctx.fillStyle = "rgba(18, 10, 5, 0.62)";
+    ctx.fillStyle = "rgba(18, 10, 5, 0.72)";
     ctx.fillRect(0, 0, W, H);
 
+    // Carved wooden start card
+    const cw = 540;
+    const ch = 350;
+    const cx = W / 2 - cw / 2;
+    const cy = H / 2 - ch / 2;
+    ctx.fillStyle = "rgba(42, 24, 12, 0.94)";
+    ctx.strokeStyle = "#c99543";
+    ctx.lineWidth = 3;
+    roundRect(cx, cy, cw, ch, 16);
+    ctx.fill();
+    ctx.stroke();
+
     ctx.fillStyle = "#ffe094";
-    ctx.font = `bold ${Math.min(54, Math.max(32, Math.floor(W * 0.048)))}px Georgia, serif`;
+    ctx.font = "bold 40px Georgia, serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("Cockoo Bimetallic", W / 2, H * 0.36);
+    ctx.fillText("Cockoo Bimetallic", W / 2, cy + 56);
 
     ctx.fillStyle = "#d9be8b";
-    ctx.font = "italic 18px Georgia, serif";
-    ctx.fillText("A Carved Clockmaker Attic Puzzle · G0961", W / 2, H * 0.44);
+    ctx.font = "italic 15px Georgia, serif";
+    ctx.fillText("A Carved Clockmaker Attic Puzzle · G0961", W / 2, cy + 88);
 
-    ctx.fillStyle = "rgba(242, 226, 192, 0.82)";
-    ctx.font = "14px Georgia, serif";
-    ctx.fillText("Rotate bimetallic strips · Bend with COOL (−) or HOT (+) · Ring every chime", W / 2, H * 0.51);
+    // Controls section
+    ctx.fillStyle = "#ffd369";
+    ctx.font = "bold 13px Georgia, serif";
+    ctx.fillText("CONTROLS", W / 2, cy + 128);
+    ctx.fillStyle = "#f2e2c4";
+    ctx.font = "13px Georgia, serif";
+    ctx.fillText("1–4: Select node   ·   Click / Space: Rotate   ·   R: Reset", W / 2, cy + 150);
+    ctx.fillText("Hold W / ↑: Heat (+ bends away)   ·   Hold S / ↓: Cool (− bends toward)", W / 2, cy + 172);
 
+    // Rules section
+    ctx.fillStyle = "#ffd369";
+    ctx.font = "bold 13px Georgia, serif";
+    ctx.fillText("RULES", W / 2, cy + 208);
+    ctx.fillStyle = "#e8d2a8";
+    ctx.font = "13px Georgia, serif";
+    ctx.fillText("• Hold each node within ±3°C of its target for 1s to lock its latch.", W / 2, cy + 230);
+    ctx.fillText("• Keep the central pressure gauge below the redline at 85.", W / 2, cy + 252);
+    ctx.fillText("• Align thermal strips to ring all chimes and awaken the cuckoo!", W / 2, cy + 274);
+
+    // Position PLAY button cleanly inside card
+    ui.btnPlay = { x: W / 2 - 100, y: cy + 292, w: 200, h: 42 };
     drawButton(ui.btnPlay, "PLAY", true, "#eab34f", "#fff0c4");
   }
 
