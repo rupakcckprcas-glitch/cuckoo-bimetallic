@@ -34,14 +34,16 @@
   const LEVELS = [
     {
       name: "First Tick",
-      hint: "Click the strip to rotate it. Switch to HOT (+) to bend away from Brass.",
-      cols: 5, rows: 3, par: 2,
-      startTemp: 1,
+      hint: "Keys 1–2 select · Hold W/↑ to heat, S/↓ to cool · Lock both latches (±3°C for 1s)!",
+      cols: 5, rows: 3, par: 3,
+      startTemp: 0,
       strips: [
-        { x: 1, y: 1, dir: 1, polarity: 1, locked: false }
+        { x: 1, y: 1, dir: 1, polarity: 1, locked: false, targetTemp: 65 },
+        { x: 3, y: 1, dir: 2, polarity: -1, locked: false, targetTemp: -10 }
       ],
       bells: [
-        { x: 2, y: 0, mode: "hot" }
+        { x: 2, y: 0, mode: "hot" },
+        { x: 2, y: 2, mode: "cool" }
       ],
       pins: []
     },
