@@ -49,18 +49,23 @@
     },
     {
       name: "Frost & Brass",
-      hint: "Switch to COOL (−) so the strip bends toward the golden Brass side.",
-      cols: 5, rows: 3, par: 2,
+      hint: "4 nodes, 4 target temperatures! Lock every latch before the 90s timer runs out.",
+      cols: 6, rows: 4, par: 6,
       startTemp: 0,
+      timeLimit: 90,
       strips: [
-        { x: 2, y: 1, dir: 2, polarity: 1, locked: false }
+        { x: 1, y: 1, dir: 0, polarity: 1, locked: false, targetTemp: 55 },
+        { x: 4, y: 1, dir: 2, polarity: -1, locked: false, targetTemp: -15 },
+        { x: 1, y: 2, dir: 0, polarity: -1, locked: false, targetTemp: 75 },
+        { x: 4, y: 2, dir: 2, polarity: 1, locked: false, targetTemp: -25 }
       ],
       bells: [
-        { x: 3, y: 0, mode: "cool" }
+        { x: 2, y: 0, mode: "hot" },
+        { x: 3, y: 0, mode: "cool" },
+        { x: 2, y: 3, mode: "hot" },
+        { x: 3, y: 3, mode: "cool" }
       ],
-      pins: [
-        { x: 1, y: 0 }
-      ]
+      pins: []
     },
     {
       name: "Twin Chimes",
@@ -1238,10 +1243,13 @@
     const selTemp = (selectedStrip >= 0 && selectedStrip < strips.length)
       ? Math.round(strips[selectedStrip].nodeTemp)
       : 20;
+    const timeText = lv.timeLimit
+      ? `${Math.max(0, lv.timeLimit - levelTime).toFixed(1)}s left`
+      : `${levelTime.toFixed(1)}s`;
     ctx.fillStyle = "#e8cfa0";
     ctx.font = "12px Georgia, serif";
     ctx.fillText(
-      `Lv ${levelIdx + 1}/${LEVELS.length} · Latches ${trippedCount}/${strips.length} · ${selTemp}°C · Press ${Math.round(pressure)}/85 · ${levelTime.toFixed(1)}s`,
+      `Lv ${levelIdx + 1}/${LEVELS.length} · Latches ${trippedCount}/${strips.length} · ${selTemp}°C · Press ${Math.round(pressure)}/85 · ${timeText}`,
       20,
       46
     );
@@ -1441,6 +1449,13 @@
     // Phase 9: Update selected node temperature & latch-trip timer
     if (screen === "playing") {
       levelTime += dt;
+      const lvLimit = LEVELS[levelIdx].timeLimit;
+      if (lvLimit && levelTime >= lvLimit) {
+        screen = "lose";
+        keysHeld.heat = false;
+        keysHeld.cool = false;
+        sfxSpark();
+      }
       // Phase 10: Central pressure gauge (0..100)
       if (keysHeld.heat || temp === 1) {
         pressure = Math.min(100, pressure + 22 * dt);
