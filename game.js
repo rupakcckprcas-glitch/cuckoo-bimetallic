@@ -65,7 +65,12 @@
         { x: 2, y: 3, mode: "hot" },
         { x: 3, y: 3, mode: "cool" }
       ],
-      pins: []
+      pins: [],
+      weights: [
+        { nodeIdx: 0, startDelay: 8,  period: 32, warnDur: 2.5, blockDur: 4 },
+        { nodeIdx: 2, startDelay: 18, period: 32, warnDur: 2.5, blockDur: 4 },
+        { nodeIdx: 3, startDelay: 28, period: 32, warnDur: 2.5, blockDur: 4 }
+      ]
     },
     {
       name: "Twin Chimes",
@@ -321,6 +326,7 @@
   let cuckooAnim = 0;  // 0..1
   let pressure = 0;    // 0..100
   let levelTime = 0;   // seconds elapsed in current level
+  let weightStates = []; // Phase 17: scheduled cuckoo weights
   const keysHeld = { heat: false, cool: false };
   let time = 0;
   let lastTs = 0;
@@ -387,6 +393,11 @@
       ring: 0
     }));
     pins = lv.pins.map(p => ({ x: p.x, y: p.y }));
+    weightStates = (lv.weights || []).map(w => ({
+      ...w,
+      phase: "idle", // "idle" | "warn" | "drop"
+      warnProg: 0
+    }));
     screen = "playing";
     evaluateBoard(false);
     computeLayout();
@@ -563,10 +574,14 @@
     evaluateBoard(true);
   }
 
+  function isNodeBlockedByWeight(idx) {
+    return weightStates.some(w => w.nodeIdx === idx && w.phase === "drop");
+  }
+
   function rotateStrip(index) {
     const s = strips[index];
     if (!s) return;
-    if (s.locked) {
+    if (s.locked || isNodeBlockedByWeight(index)) {
       sfxLocked();
       const p = cellToPx(s.x, s.y);
       spawnSparks(p.x, p.y, "#c9c4bb", 6);
@@ -1182,6 +1197,61 @@
     }
   }
 
+  function drawWeights() {
+    if (!weightStates.length) return;
+    const cell = ui.board.cell;
+    for (const w of weightStates) {
+      const s = strips[w.nodeIdx];
+      if (!s) continue;
+      const pos = cellToPx(s.x, s.y);
+
+      if (w.phase === "warn") {
+        // Pulsing warning ring & downward chevron
+        const pulse = 0.5 + 0.5 * Math.sin(time * 14);
+        ctx.save();
+        ctx.strokeStyle = `rgba(255, 92, 61, ${0.45 + pulse * 0.5})`;
+        ctx.lineWidth = 3;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, cell * 0.42, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = `rgba(255, 118, 72, ${0.6 + pulse * 0.4})`;
+        ctx.font = "bold 10px Georgia, serif";
+        ctx.textAlign = "center";
+        ctx.fillText("▼ WEIGHT", pos.x, pos.y - cell * 0.44);
+        ctx.restore();
+      } else if (w.phase === "drop") {
+        // Hanging chain from above + carved brass pinecone weight
+        ctx.save();
+        ctx.strokeStyle = "#8a6838";
+        ctx.lineWidth = 3;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.moveTo(pos.x, ui.board.y - 24);
+        ctx.lineTo(pos.x, pos.y - 12);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = "#5c3b1e";
+        ctx.strokeStyle = "#ffd369";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(pos.x, pos.y, 13, 19, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#ffdf9e";
+        ctx.font = "bold 9px Georgia, serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("BLOCK", pos.x, pos.y);
+        ctx.restore();
+      }
+    }
+  }
+
   function drawParticles() {
     for (let i = ripples.length - 1; i >= 0; i--) {
       const rp = ripples[i];
@@ -1473,11 +1543,36 @@
         sfxSpark();
       }
 
+      // Phase 9: Update selected node temperature & latch-trip timer
       if (selectedStrip >= 0 && selectedStrip < strips.length) {
         const sel = strips[selectedStrip];
-        if (!sel.tripped) {
+        if (!sel.tripped && !isNodeBlockedByWeight(selectedStrip)) {
           if (keysHeld.heat) sel.nodeTemp = Math.min(110, sel.nodeTemp + 42 * dt);
           if (keysHeld.cool) sel.nodeTemp = Math.max(-40, sel.nodeTemp - 42 * dt);
+        }
+      }
+      // Phase 17: Update cuckoo weight warning & drop cycles
+      for (const w of weightStates) {
+        if (levelTime < w.startDelay - w.warnDur) {
+          w.phase = "idle";
+        } else {
+          const t = (levelTime - (w.startDelay - w.warnDur)) % w.period;
+          if (t < w.warnDur) {
+            w.phase = "warn";
+            w.warnProg = t / w.warnDur;
+          } else if (t < w.warnDur + w.blockDur) {
+            if (w.phase !== "drop") {
+              w.phase = "drop";
+              const s = strips[w.nodeIdx];
+              if (s) {
+                const pos = cellToPx(s.x, s.y);
+                spawnSparks(pos.x, pos.y, "#ffb347", 8);
+                sfxLocked();
+              }
+            }
+          } else {
+            w.phase = "idle";
+          }
         }
       }
       strips.forEach((s, i) => {
@@ -1501,6 +1596,7 @@
     drawClockCase();
     drawBellsAndPins();
     drawStrips();
+    drawWeights();
     drawParticles();
 
     if (screen === "title") {
