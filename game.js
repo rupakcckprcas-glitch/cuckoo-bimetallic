@@ -312,6 +312,7 @@
   let hoveredStrip = -1;
   let selectedStrip = -1;
   let cuckooAnim = 0;  // 0..1
+  const keysHeld = { heat: false, cool: false };
   let time = 0;
   let lastTs = 0;
   let sparkTimer = 0;
@@ -353,14 +354,18 @@
     cuckooAnim = 0;
     sparks = [];
     ripples = [];
-    strips = lv.strips.map(s => ({
+    strips = lv.strips.map((s, i) => ({
       x: s.x,
       y: s.y,
       dir: s.dir,
       smoothDir: s.dir * (Math.PI / 2),
       polarity: s.polarity,
       locked: !!s.locked,
-      blocked: false
+      blocked: false,
+      nodeTemp: 20,
+      targetTemp: s.targetTemp !== undefined ? s.targetTemp : [65, -10, 80, -20][i % 4],
+      holdTime: 0,
+      tripped: false
     }));
     bells = lv.bells.map(b => ({
       x: b.x,
@@ -657,8 +662,10 @@
     else if (e.key === "ArrowLeft" || e.key === "q" || e.key === "Q") setTemp(Math.max(-1, temp - 1));
     else if (e.key === "ArrowRight" || e.key === "e" || e.key === "E") setTemp(Math.min(1, temp + 1));
     else if (e.key === "w" || e.key === "W" || e.key === "ArrowUp") {
+      keysHeld.heat = true;
       if (!e.repeat) setTemp(1);
     } else if (e.key === "s" || e.key === "S" || e.key === "ArrowDown") {
+      keysHeld.cool = true;
       if (!e.repeat) setTemp(-1);
     } else if (e.key >= "1" && e.key <= "4") {
       const idx = parseInt(e.key, 10) - 1;
@@ -672,12 +679,18 @@
   });
 
   window.addEventListener("keyup", (e) => {
-    if (screen !== "playing") return;
     if (e.key === "w" || e.key === "W" || e.key === "ArrowUp") {
-      if (temp === 1) setTemp(0);
+      keysHeld.heat = false;
+      if (screen === "playing" && temp === 1) setTemp(0);
     } else if (e.key === "s" || e.key === "S" || e.key === "ArrowDown") {
-      if (temp === -1) setTemp(0);
+      keysHeld.cool = false;
+      if (screen === "playing" && temp === -1) setTemp(0);
     }
+  });
+
+  window.addEventListener("blur", () => {
+    keysHeld.heat = false;
+    keysHeld.cool = false;
   });
 
   // ---------- DRAWING HELPERS ----------
@@ -1107,6 +1120,38 @@
         ctx.textBaseline = "middle";
         ctx.fillText(String(i + 1), a.x - pegR - 9, a.y - pegR - 7);
       }
+
+      // Hold-to-trip latch progress arc (within 3 degrees of target)
+      if (s.holdTime > 0 && !s.tripped) {
+        ctx.strokeStyle = "#7dffb3";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(a.x, a.y, pegR + 12, -Math.PI / 2, -Math.PI / 2 + s.holdTime * Math.PI * 2);
+        ctx.stroke();
+      } else if (s.tripped) {
+        ctx.strokeStyle = "#ffd369";
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(a.x, a.y, pegR + 12, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Target temperature & live readout badge
+      const inZone = Math.abs(s.nodeTemp - s.targetTemp) <= 3;
+      const lbl = s.tripped
+        ? `LOCKED ${s.targetTemp}°`
+        : `${Math.round(s.nodeTemp)}° / ${s.targetTemp}°`;
+      ctx.font = "bold 10px Georgia, serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "rgba(18, 11, 6, 0.82)";
+      roundRect(a.x - 36, a.y + pegR + 6, 72, 16, 4);
+      ctx.fill();
+      ctx.strokeStyle = s.tripped ? "#ffd369" : inZone ? "#7dffb3" : "rgba(201, 149, 67, 0.5)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = s.tripped ? "#ffe08c" : inZone ? "#9effc7" : "#f0dec0";
+      ctx.fillText(lbl, a.x, a.y + pegR + 14.5);
     }
   }
 
@@ -1258,6 +1303,32 @@
     smoothTemp += (temp - smoothTemp) * Math.min(1, dt * 11);
     if (cuckooAnim > 0 && cuckooAnim < 1) {
       cuckooAnim = Math.min(1, cuckooAnim + dt * 2.2);
+    }
+
+    // Phase 9: Update selected node temperature & latch-trip timer
+    if (screen === "playing") {
+      if (selectedStrip >= 0 && selectedStrip < strips.length) {
+        const sel = strips[selectedStrip];
+        if (!sel.tripped) {
+          if (keysHeld.heat) sel.nodeTemp = Math.min(110, sel.nodeTemp + 42 * dt);
+          if (keysHeld.cool) sel.nodeTemp = Math.max(-40, sel.nodeTemp - 42 * dt);
+        }
+      }
+      strips.forEach((s, i) => {
+        if (s.tripped) return;
+        if (Math.abs(s.nodeTemp - s.targetTemp) <= 3) {
+          s.holdTime = Math.min(1, s.holdTime + dt);
+          if (s.holdTime >= 1) {
+            s.tripped = true;
+            const pos = cellToPx(s.x, s.y);
+            spawnRipple(pos.x, pos.y, "#7dffb3");
+            spawnSparks(pos.x, pos.y, "#ffd369", 10);
+            sfxBell(i);
+          }
+        } else {
+          s.holdTime = Math.max(0, s.holdTime - dt * 0.6);
+        }
+      });
     }
 
     drawAtticBackground();
