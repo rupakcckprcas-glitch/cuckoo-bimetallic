@@ -639,6 +639,9 @@
   });
 
   window.addEventListener("keydown", (e) => {
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) {
+      e.preventDefault();
+    }
     if (screen === "title" && (e.key === "Enter" || e.key === " ")) {
       ensureAudio();
       loadLevel(0);
@@ -653,7 +656,11 @@
     if (e.key === "r" || e.key === "R") loadLevel(levelIdx);
     else if (e.key === "ArrowLeft" || e.key === "q" || e.key === "Q") setTemp(Math.max(-1, temp - 1));
     else if (e.key === "ArrowRight" || e.key === "e" || e.key === "E") setTemp(Math.min(1, temp + 1));
-    else if (e.key >= "1" && e.key <= "4") {
+    else if (e.key === "w" || e.key === "W" || e.key === "ArrowUp") {
+      if (!e.repeat) setTemp(1);
+    } else if (e.key === "s" || e.key === "S" || e.key === "ArrowDown") {
+      if (!e.repeat) setTemp(-1);
+    } else if (e.key >= "1" && e.key <= "4") {
       const idx = parseInt(e.key, 10) - 1;
       if (idx < strips.length) {
         selectedStrip = idx;
@@ -661,6 +668,15 @@
       }
     } else if ((e.key === " " || e.key === "Enter") && selectedStrip >= 0 && selectedStrip < strips.length) {
       rotateStrip(selectedStrip);
+    }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    if (screen !== "playing") return;
+    if (e.key === "w" || e.key === "W" || e.key === "ArrowUp") {
+      if (temp === 1) setTemp(0);
+    } else if (e.key === "s" || e.key === "S" || e.key === "ArrowDown") {
+      if (temp === -1) setTemp(0);
     }
   });
 
